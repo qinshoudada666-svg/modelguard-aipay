@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>订单支付结果核验 · ModelGuard AI 模型安检官</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --brand: #1677ff;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(22, 119, 255, 0.16);
+      color: #60a5fa;
+      margin-bottom: 16px;
+    }
+    .badge.paid { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    h1 { margin: 0 0 10px; font-size: 24px; }
+    p { margin: 0 0 16px; color: var(--muted); line-height: 1.6; font-size: 14px; }
+    .kv {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 18px 0;
+      font-size: 13px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+      gap: 12px;
+    }
+    .row:last-child { border-bottom: none; }
+    .row span:first-child { color: var(--muted); }
+    .row span:last-child { font-family: ui-monospace, monospace; text-align: right; word-break: break-all; }
+    .notice {
+      font-size: 12px;
+      color: #93c5fd;
+      background: rgba(22, 119, 255, 0.08);
+      border: 1px solid rgba(22, 119, 255, 0.22);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      flex: 1;
+      min-width: 150px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-secondary { background: #1f2937; color: var(--text); border: 1px solid #374151; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div id="statusBadge" class="badge">支付宝 Vibe Pay · 服务端结果核验</div>
+    <h1 id="title">订单支付状态查询页</h1>
+    <p id="desc">正在向服务端核实订单支付结果，请稍候...</p>
+    <div class="kv" id="orderBox" style="display:none;"></div>
+    <div class="notice">
+      安全提示：同步回跳页面仅用于展示支付流程结束状态，<strong>绝不作为付款成功依据</strong>。所有报告解锁与次数包入账均以服务端 <code>alipay.trade.query</code> 主动查单或 RSA2 验签通过的异步通知结果为准。
+    </div>
+    <div class="actions">
+      <button id="recheckBtn" class="btn btn-secondary" type="button" style="display:none;">重新向服务端核验</button>
+      <a id="backLink" class="btn btn-primary" href="/">返回模型安检工作台</a>
+    </div>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const outTradeNo = (params.get('out_trade_no') || '').trim();
+    const statusBadge = document.getElementById('statusBadge');
+    const titleEl = document.getElementById('title');
+    const descEl = document.getElementById('desc');
+    const orderBox = document.getElementById('orderBox');
+    const recheckBtn = document.getElementById('recheckBtn');
+    const backLink = document.getElementById('backLink');
+
+    function renderRows(rows) {
+      orderBox.style.display = 'block';
+      orderBox.innerHTML = rows
+        .map(([k, v]) => `<div class="row"><span>${k}</span><span>${String(v ?? '-')}</span></div>`)
+        .join('');
+    }
+
+    async function verifyFromServer() {
+      if (!outTradeNo) {
+        statusBadge.className = 'badge warn';
+        statusBadge.textContent = '中性状态 · 未检测到订单上下文';
+        titleEl.textContent = '未携带订单号';
+        descEl.textContent = '当前直接访问了支付回跳结果页，未传入商户订单号（out_trade_no）。如需查看历史订单与报告权益，请返回主工作台。';
+        return;
+      }
+
+      recheckBtn.style.display = 'inline-block';
+      descEl.textContent = '正在调用服务端 alipay.trade.query 核对支付宝真实交易状态与金额...';
+
+      try {
+        const resp = await fetch(`/api/pay/query/${encodeURIComponent(outTradeNo)}`);
+        const data = await resp.json();
+        if (!resp.ok || !data.order) {
+          statusBadge.className = 'badge warn';
+          statusBadge.textContent = '订单未找到或暂不可验证';
+          titleEl.textContent = '未能定位该商户订单';
+          descEl.textContent = data.error || '请确认订单号是否正确，或返回主工作台重新查询。';
+          return;
+        }
+
+        const o = data.order;
+        renderRows([
+          ['商户订单号', o.outTradeNo],
+          ['商品名称', o.subject],
+          ['订单金额', `¥${o.totalAmount}`],
+          ['支付宝交易号', o.tradeNo || '等待同步'],
+          ['服务端核验状态', o.status],
+          ['权益发放状态', o.entitlementGranted ? '已自动发放生效' : '未发放'],
+        ]);
+
+        if (o.scanId) {
+          backLink.href = `/?scanId=${encodeURIComponent(o.scanId)}`;
+        }
+
+        if (o.status === 'PAID') {
+          statusBadge.className = 'badge paid';
+          statusBadge.textContent = '服务端查单已确认 · 支付成功';
+          titleEl.textContent = '付款成功，权益已生效！';
+          descEl.textContent = '服务端已通过支付宝交易查询核验金额与状态并幂等发放权益，您现在可以返回工作台查看完整中文取证报告与 SARIF 合规文件。';
+        } else if (o.status === 'CLOSED') {
+          statusBadge.className = 'badge warn';
+          statusBadge.textContent = '订单已关闭';
+          titleEl.textContent = '交易已关闭';
+          descEl.textContent = '该笔订单已关闭，未发生扣款。如需继续使用深度审计功能，请返回工作台重新下单。';
+        } else {
+          statusBadge.className = 'badge warn';
+          statusBadge.textContent = '待支付 / 确认中';
+          titleEl.textContent = '支付结果仍在确认中';
+          descEl.textContent = data.alipayMessage || '如果您刚完成付款，支付宝状态同步可能需要 1~3 秒，请点击下方按钮重新核验。';
+        }
+      } catch (err) {
+        statusBadge.className = 'badge warn';
+        statusBadge.textContent = '网络请求异常';
+        titleEl.textContent = '暂无法连接核验接口';
+        descEl.textContent = err?.message || '请稍后点击重新核验。';
+      }
+    }
+
+    recheckBtn.addEventListener('click', verifyFromServer);
+    verifyFromServer();
+  </script>
+</body>
+</html>

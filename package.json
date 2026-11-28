@@ -1,0 +1,14 @@
+{
+  "name": "modelguard-aipay",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "ModelGuard AI (模型安检官) — AI模型文件 CWE-502 安全体检与合规模组，集成支付宝 Vibe Pay AI网页应用收款",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "alipay-sdk": "^4.14.0",
+    "express": "^5.3.0"
+  }
+}

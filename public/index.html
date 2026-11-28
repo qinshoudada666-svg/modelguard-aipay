@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模型安检官 ModelGuard AI · AI 模型安全体检与合规审计平台</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #162036;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --alipay: #1677ff;
+      --alipay-hover: #2563eb;
+      --safe: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(ellipse at 20% 0%, rgba(22, 119, 255, 0.16), transparent 45%),
+                  radial-gradient(ellipse at 85% 10%, rgba(16, 185, 129, 0.1), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px 20px 64px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 20px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 12px;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, #1677ff, #06b6d4);
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+      box-shadow: 0 8px 24px rgba(22, 119, 255, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    .brand span { font-size: 12px; color: var(--muted); display: block; }
+    .status-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill.pro { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.4); color: #34d399; }
+    .pill.alipay { background: rgba(22, 119, 255, 0.16); border-color: rgba(22, 119, 255, 0.4); color: #60a5fa; }
+
+    .hero {
+      padding: 34px 0 24px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+    .hero-copy h2 {
+      margin: 0 0 12px;
+      font-size: clamp(26px, 3.6vw, 38px);
+      line-height: 1.2;
+      background: linear-gradient(90deg, #fff, #93c5fd 60%, #6ee7b7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-copy p { margin: 0 0 18px; color: var(--muted); line-height: 1.7; font-size: 15px; }
+    .feature-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .ftag {
+      font-size: 12px; padding: 5px 10px; border-radius: 8px;
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.22); color: #7dd3fc;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+    }
+    .upload-zone {
+      border: 2px dashed #334155;
+      border-radius: 14px;
+      padding: 26px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(22, 32, 54, 0.45);
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--alipay);
+      background: rgba(22, 119, 255, 0.08);
+    }
+    .upload-zone strong { display: block; font-size: 16px; margin-bottom: 6px; }
+    .upload-zone small { color: var(--muted); font-size: 12px; }
+    .controls-row {
+      display: flex; gap: 10px; margin-top: 14px; align-items: center; flex-wrap: wrap;
+    }
+    select, button {
+      font-family: inherit;
+    }
+    .select {
+      background: var(--surface-2); color: var(--text); border: 1px solid #334155;
+      border-radius: 10px; padding: 9px 12px; font-size: 13px;
+    }
+    .btn {
+      padding: 10px 16px; border-radius: 10px; border: none; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--alipay); color: #fff; }
+    .btn-primary:hover { background: var(--alipay-hover); }
+    .btn-emerald { background: var(--safe); color: #052e16; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid #334155; }
+    .btn-ghost:hover { border-color: #60a5fa; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .section-title {
+      font-size: 15px; font-weight: 700; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .samples-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 24px;
+    }
+    .sample-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; cursor: pointer; transition: 0.18s; text-align: left; color: var(--text);
+    }
+    .sample-card:hover { border-color: var(--alipay); transform: translateY(-2px); }
+    .sample-tag {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; margin-bottom: 8px;
+      background: rgba(239, 68, 68, 0.15); color: #fca5a5;
+    }
+    .sample-tag.safe { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+    .sample-card h4 { margin: 0 0 6px; font-size: 14px; }
+    .sample-card p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .report-panel { display: none; margin-top: 20px; }
+    .report-panel.visible { display: block; }
+    .verdict-banner {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 18px 20px; border-radius: 14px; margin-bottom: 18px;
+      border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .verdict-banner.MALICIOUS { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.1); }
+    .verdict-banner.SUSPICIOUS { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.1); }
+    .verdict-banner.SAFE { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.1); }
+    .score-ring {
+      font-size: 28px; font-weight: 800; padding: 8px 16px; border-radius: 12px;
+      background: rgba(0, 0, 0, 0.25); font-variant-numeric: tabular-nums;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .finding-item {
+      border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .finding-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 6px; }
+    .sev {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
+      background: rgba(239, 68, 68, 0.2); color: #fca5a5;
+    }
+    .sev.MEDIUM, .sev.LOW { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    pre.code-box {
+      background: #050811; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-size: 12px; line-height: 1.55; overflow-x: auto; max-height: 360px;
+      color: #cbd5e1; margin: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .paywall-box {
+      margin-top: 16px;
+      background: linear-gradient(135deg, rgba(22, 119, 255, 0.14), rgba(6, 182, 212, 0.08));
+      border: 1px solid rgba(22, 119, 255, 0.45);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .plans-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px;
+    }
+    .plan-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .plan-card.highlight { border-color: var(--alipay); box-shadow: 0 0 0 1px rgba(22, 119, 255, 0.35); }
+    .price { font-size: 26px; font-weight: 800; color: #60a5fa; }
+    .price small { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+    .orders-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .orders-table th, .orders-table td {
+      text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border);
+    }
+    .orders-table th { color: var(--muted); font-weight: 600; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 60;
+      background: #1e293b; border: 1px solid #38bdf8; color: #fff;
+      padding: 12px 16px; border-radius: 12px; font-size: 13px; display: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); max-width: 400px;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">MG</div>
+        <div>
+          <h1>模型安检官 · ModelGuard AI</h1>
+          <span>纯 MoonBit 1.0 零 Python 沙箱引擎 × 支付宝 Vibe Pay 智能收款</span>
+        </div>
+      </div>
+      <div class="status-strip">
+        <span id="entitlementPill" class="pill">加载权益中...</span>
+        <span id="alipayPill" class="pill alipay">支付宝 Vibe Pay 检测中...</span>
+        <button id="ordersToggleBtn" class="btn btn-ghost" type="button">订单中心 / 查单</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <h2>下载大模型权重前，<br />1 秒拦截 CWE-502 投毒后门</h2>
+        <p>
+          针对 ComfyUI、HuggingFace、ModelScope 流通的 <code>.pkl / .pt / .pth / .ckpt</code> 文件，
+          无需安装 Python 或执行 <code>torch.load()</code>，由 <strong>MoonPickle</strong> 符号虚拟机毫秒级检测
+          10 类供应链投毒规则（RCE、POP 隐匿执行、多流走私、PyTorch ZIP 同名遮蔽）。
+        </p>
+        <div class="feature-tags">
+          <span class="ftag">免费秒级初检</span>
+          <span class="ftag">10 大 CWE-502 规则库</span>
+          <span class="ftag">SARIF 2.1.0 合规导出</span>
+          <span class="ftag">支付宝 Vibe Pay 极速解锁</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="uploadZone" class="upload-zone">
+          <input id="fileInput" type="file" accept=".pkl,.pickle,.pt,.pth,.ckpt,.bin" hidden />
+          <strong>点击或拖拽模型文件到此处安检</strong>
+          <small>支持 .pkl / .pt / .pth / .ckpt（最大 10MB，全程零代码执行沙箱分析）</small>
+        </div>
+        <div class="controls-row">
+          <label for="policySelect" style="font-size:12px;color:var(--muted);">安全策略：</label>
+          <select id="policySelect" class="select">
+            <option value="pytorch">PyTorchSafe（推荐 · 允许合法权重构建）</option>
+            <option value="strict">StrictData（最严 · 仅允许纯数据字面量）</option>
+            <option value="numpy">NumPySafe（允许标准 NumPy 数组）</option>
+          </select>
+          <button id="chooseFileBtn" class="btn btn-primary" type="button" style="margin-left:auto;">选择文件并体检</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-title">
+        <span>一键体验真实攻防样本（CPython 3.14 生成）</span>
+        <span style="font-size:12px;color:var(--muted);">点击下方任意样本立即运行 MoonBit 符号虚拟机</span>
+      </div>
+      <div id="samplesGrid" class="samples-grid"></div>
+    </section>
+
+    <section id="reportPanel" class="report-panel card">
+      <div id="verdictBanner" class="verdict-banner">
+        <div>
+          <div id="verdictTag" style="font-size:12px;font-weight:700;letter-spacing:0.5px;"></div>
+          <h3 id="reportFilename" style="margin:4px 0 6px;font-size:20px;"></h3>
+          <div id="reportSummary" style="font-size:13px;color:var(--muted);"></div>
+        </div>
+        <div class="score-ring" id="riskScoreBox">0 / 100</div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;" id="reportActions"></div>
+
+      <div class="grid-2">
+        <div>
+          <div class="section-title"><span>检出风险与中文攻击链溯源</span></div>
+          <div id="findingsList"></div>
+          <div id="recsBox" style="margin-top:14px;"></div>
+        </div>
+        <div>
+          <div class="section-title">
+            <span>Pickle 字节码反汇编（pickletools.dis）</span>
+            <span id="disasmMeta" style="font-size:12px;color:var(--muted);"></span>
+          </div>
+          <pre id="disasmBox" class="code-box"></pre>
+        </div>
+      </div>
+
+      <div id="paywallBox" class="paywall-box" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3 style="margin:0 0 4px;font-size:18px;">解锁深度中文取证报告 &amp; SARIF 2.1.0 合规导出</h3>
+            <div style="font-size:13px;color:var(--muted);">通过支付宝 Vibe Pay（AI 网页应用收款）实时验证，付款后服务端查单自动放行权益</div>
+          </div>
+          <button id="useCreditBtn" class="btn btn-emerald" type="button" style="display:none;">消耗 1 次额度立即解锁</button>
+        </div>
+        <div id="plansGrid" class="plans-grid"></div>
+      </div>
+    </section>
+
+    <section id="ordersSection" class="card" style="margin-top:24px;display:none;">
+      <div class="section-title">
+        <span>商户订单中心（支持主动查单与状态核验）</span>
+        <button id="refreshOrdersBtn" class="btn btn-ghost" type="button">刷新订单</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="orders-table">
+          <thead>
+            <tr>
+              <th>商户订单号</th>
+              <th>商品</th>
+              <th>金额</th>
+              <th>状态</th>
+              <th>权益</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const TOKEN_KEY = 'modelguard_user_token';
+    function getUserToken() {
+      let t = localStorage.getItem(TOKEN_KEY);
+      if (!t || !/^[a-zA-Z0-9_-]{8,64}$/.test(t)) {
+        t = 'mg_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem(TOKEN_KEY, t);
+      }
+      return t;
+    }
+    const USER_TOKEN = getUserToken();
+
+    let state = {
+      entitlement: null,
+      plans: [],
+      alipayStatus: null,
+      currentScan: null,
+      orders: [],
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 4200);
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { 'X-User-Token': USER_TOKEN, ...(opts.headers || {}) };
+      const resp = await fetch(url, { ...opts, headers });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || `请求失败 (${resp.status})`);
+      return data;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderEntitlement() {
+      const ent = state.entitlement;
+      const pill = document.getElementById('entitlementPill');
+      if (!ent) return;
+      if (ent.proUnlimited) {
+        pill.className = 'pill pro';
+        pill.textContent = '专业版买断 · 无限次深度体检';
+      } else {
+        pill.className = 'pill';
+        pill.textContent = `剩余深度额度：${ent.creditsRemaining} 次 · 已解锁 ${ent.unlockedScans.length} 份报告`;
+      }
+    }
+
+    function renderAlipayStatus() {
+      const st = state.alipayStatus;
+      const pill = document.getElementById('alipayPill');
+      if (!st) return;
+      if (st.configured) {
+        pill.textContent = st.mode === 'production'
+          ? `支付宝 Vibe Pay · 正式收款 (${st.appIdMasked})`
+          : `支付宝 Vibe Pay · 沙箱联调就绪 (${st.appIdMasked})`;
+      } else {
+        pill.textContent = '支付宝收银台待配置 (.alipay-sandbox.json)';
+      }
+    }
+
+    function renderSamples(samples) {
+      const grid = document.getElementById('samplesGrid');
+      grid.innerHTML = samples
+        .map(
+          (s) => `
+          <button class="sample-card" type="button" data-sample="${escapeHtml(s.id)}">
+            <span class="sample-tag ${s.tag.startsWith('SAFE') ? 'safe' : ''}">${escapeHtml(s.tag)}</span>
+            <h4>${escapeHtml(s.title)}</h4>
+            <p>${escapeHtml(s.desc)}</p>
+          </button>`
+        )
+        .join('');
+      grid.querySelectorAll('.sample-card').forEach((btn) => {
+        btn.addEventListener('click', () => runSampleScan(btn.dataset.sample));
+      });
+    }
+
+    function renderScan(scan) {
+      state.currentScan = scan;
+      const panel = document.getElementById('reportPanel');
+      panel.classList.add('visible');
+
+      const banner = document.getElementById('verdictBanner');
+      banner.className = `verdict-banner ${scan.verdict}`;
+      document.getElementById('verdictTag').textContent =
+        `${scan.verdict} · 策略 ${scan.policy} · ${scan.byteSize} 字节` +
+        (scan.unlocked ? ' · ✅ 深度取证已解锁' : ' · 🔒 免费预览版');
+      document.getElementById('reportFilename').textContent = scan.filename;
+      document.getElementById('reportSummary').textContent = scan.summary.executiveSummary;
+      document.getElementById('riskScoreBox').textContent = `${scan.riskScore} / 100`;
+
+      const actionsEl = document.getElementById('reportActions');
+      actionsEl.innerHTML = '';
+      if (scan.unlocked) {
+        const sarifBtn = document.createElement('button');
+        sarifBtn.className = 'btn btn-emerald';
+        sarifBtn.textContent = '下载 SARIF 2.1.0 合规报告';
+        sarifBtn.onclick = () => {
+          window.open(`/api/scans/${encodeURIComponent(scan.scanId)}/sarif?userToken=${encodeURIComponent(USER_TOKEN)}`, '_blank');
+        };
+        const printBtn = document.createElement('button');
+        printBtn.className = 'btn btn-ghost';
+        printBtn.textContent = '打印 / 导出 PDF 审计证书';
+        printBtn.onclick = () => window.print();
+        actionsEl.append(sarifBtn, printBtn);
+      }
+
+      const findingsEl = document.getElementById('findingsList');
+      if (!scan.findings.length) {
+        findingsEl.innerHTML = '<div class="finding-item">未检测到 CWE-502 高危规则命中，文件结构干净。</div>';
+      } else {
+        findingsEl.innerHTML = scan.findings
+          .map(
+            (f) => `
+            <div class="finding-item">
+              <div class="finding-head">
+                <strong>[${escapeHtml(f.ruleId)}] ${escapeHtml(f.title)}</strong>
+                <span class="sev ${escapeHtml(f.severity)}">${escapeHtml(f.severity)} · ${escapeHtml(f.cwe)}</span>
+              </div>
+              <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">${escapeHtml(f.message)}</div>
+              ${
+                scan.unlocked
+                  ? `<div style="font-size:12px;color:#93c5fd;margin-top:6px;"><strong>攻击链分析：</strong>${escapeHtml(f.attackChain)}</div>
+                     <div style="font-size:12px;color:#6ee7b7;margin-top:4px;"><strong>修复建议：</strong>${escapeHtml(f.remediation)}</div>`
+                  : ''
+              }
+            </div>`
+          )
+          .join('');
+      }
+
+      const recsBox = document.getElementById('recsBox');
+      if (scan.unlocked && scan.recommendations.length) {
+        recsBox.innerHTML = `<div class="finding-item"><strong>合规模组处置建议：</strong><ul style="margin:8px 0 0 18px;padding:0;font-size:12px;color:#cbd5e1;line-height:1.7;">${scan.recommendations
+          .map((r) => `<li>${escapeHtml(r)}</li>`)
+          .join('')}</ul></div>`;
+      } else {
+        recsBox.innerHTML = '';
+      }
+
+      document.getElementById('disasmMeta').textContent = scan.unlocked
+        ? `完整 ${scan.summary.disasmTotalLines} 行`
+        : `免费预览前 12 / 共 ${scan.summary.disasmTotalLines} 行`;
+      document.getElementById('disasmBox').textContent = scan.unlocked
+        ? scan.fullDisasm
+        : scan.disasmPreview + (scan.summary.disasmTotalLines > 12 ? '\n\n... [其余字节码反汇编需解锁深度报告查看] ...' : '');
+
+      const paywall = document.getElementById('paywallBox');
+      const useCreditBtn = document.getElementById('useCreditBtn');
+      if (scan.unlocked) {
+        paywall.style.display = 'none';
+      } else {
+        paywall.style.display = 'block';
+        if (state.entitlement && state.entitlement.creditsRemaining > 0) {
+          useCreditBtn.style.display = 'inline-flex';
+          useCreditBtn.textContent = `使用已有额度立即解锁（余 ${state.entitlement.creditsRemaining} 次）`;
+          useCreditBtn.onclick = () => unlockWithCredit(scan.scanId);
+        } else {
+          useCreditBtn.style.display = 'none';
+        }
+        renderPlans();
+      }
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderPlans() {
+      const grid = document.getElementById('plansGrid');
+      grid.innerHTML = state.plans
+        .map(
+          (p) => `
+          <div class="plan-card ${p.code === 'PACK_20' ? 'highlight' : ''}">
+            <div>
+              <span class="pill alipay" style="font-size:11px;padding:3px 8px;">${escapeHtml(p.badge)}</span>
+              <h4 style="margin:10px 0 6px;font-size:16px;">${escapeHtml(p.name)}</h4>
+              <div class="price">¥${escapeHtml(p.amount)} <small>RMB</small></div>
+              <p style="font-size:12px;color:var(--muted);line-height:1.55;margin:8px 0 0;">${escapeHtml(p.desc)}</p>
+            </div>
+            <button class="btn btn-primary" type="button" data-plan="${escapeHtml(p.code)}" style="justify-content:center;">
+              支付宝立即支付 ¥${escapeHtml(p.amount)}
+            </button>
+          </div>`
+        )
+        .join('');
+      grid.querySelectorAll('button[data-plan]').forEach((btn) => {
+        btn.addEventListener('click', () => startAlipayCheckout(btn.dataset.plan));
+      });
+    }
+
+    function renderOrders() {
+      const tbody = document.getElementById('ordersBody');
+      if (!state.orders.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">暂无订单记录</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.orders
+        .map(
+          (o) => `
+          <tr>
+            <td style="font-family:ui-monospace,monospace;">${escapeHtml(o.outTradeNo)}</td>
+            <td>${escapeHtml(o.subject)}</td>
+            <td>¥${escapeHtml(o.totalAmount)}</td>
+            <td>${escapeHtml(o.status)}</td>
+            <td>${o.entitlementGranted ? '已发放' : '待支付'}</td>
+            <td>
+              <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px;" onclick="recheckOrder('${escapeHtml(o.outTradeNo)}')">
+                查单核验
+              </button>
+            </td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    window.recheckOrder = async function (outTradeNo) {
+      try {
+        const res = await api(`/api/pay/query/${encodeURIComponent(outTradeNo)}`);
+        state.entitlement = res.entitlement;
+        renderEntitlement();
+        await loadEntitlementAndOrders();
+        showToast(`订单 ${outTradeNo} 最新状态：${res.order.status}`);
+        if (state.currentScan) {
+          const refreshed = await api(`/api/scans/${encodeURIComponent(state.currentScan.scanId)}`);
+          renderScan(refreshed.scan);
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+
+    async function startAlipayCheckout(planCode) {
+      try {
+        showToast('正在通过支付宝 Vibe Pay 创建支付订单...');
+        const data = await api('/api/pay/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            planCode,
+            scanId: state.currentScan?.scanId || null,
+          }),
+        });
+        if (data.paymentHtml) {
+          // Official Alipay pageExec POST form auto-submission pattern
+          const container = document.createElement('div');
+          container.innerHTML = data.paymentHtml;
+          container.style.position = 'fixed';
+          container.style.inset = '0';
+          container.style.zIndex = '9999';
+          container.style.background = '#ffffff';
+          container.style.color = '#111827';
+          container.style.display = 'flex';
+          container.style.alignItems = 'center';
+          container.style.justifyContent = 'center';
+          document.body.appendChild(container);
+          const form = container.querySelector('form');
+          if (form) form.submit();
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function unlockWithCredit(scanId) {
+      try {
+        const res = await api(`/api/scans/${encodeURIComponent(scanId)}/unlock-credit`, { method: 'POST' });
+        state.entitlement = res.entitlement;
+        renderEntitlement();
+        renderScan(res.scan);
+        showToast('已成功消耗 1 次额度解锁深度取证报告！');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function runSampleScan(sampleId) {
+      try {
+        showToast('MoonBit 引擎分析中...');
+        const res = await api('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sampleId }),
+        });
+        state.entitlement = res.entitlement;
+        renderEntitlement();
+        renderScan(res.scan);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function runFileScan(file) {
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('文件超过 10MB 上限');
+        return;
+      }
+      showToast(`正在使用 MoonPickle 扫描 ${file.name}...`);
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      const contentBase64 = btoa(binary);
+      try {
+        const res = await api('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filename: file.name,
+            policy: document.getElementById('policySelect').value,
+            contentBase64,
+          }),
+        });
+        state.entitlement = res.entitlement;
+        renderEntitlement();
+        renderScan(res.scan);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function loadEntitlementAndOrders() {
+      const data = await api('/api/entitlement');
+      state.entitlement = data.entitlement;
+      state.orders = data.recentOrders || [];
+      renderEntitlement();
+      renderOrders();
+    }
+
+    async function bootstrap() {
+      const [plansData, samplesData] = await Promise.all([api('/api/plans'), api('/api/samples')]);
+      state.plans = plansData.plans || [];
+      state.alipayStatus = plansData.alipay || null;
+      renderAlipayStatus();
+      renderSamples(samplesData.samples || []);
+      await loadEntitlementAndOrders();
+
+      const urlScanId = new URLSearchParams(window.location.search).get('scanId');
+      if (urlScanId) {
+        try {
+          const s = await api(`/api/scans/${encodeURIComponent(urlScanId)}`);
+          renderScan(s.scan);
+        } catch {}
+      }
+    }
+
+    const fileInput = document.getElementById('fileInput');
+    const uploadZone = document.getElementById('uploadZone');
+    document.getElementById('chooseFileBtn').onclick = () => fileInput.click();
+    uploadZone.onclick = () => fileInput.click();
+    fileInput.onchange = () => runFileScan(fileInput.files[0]);
+    uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) runFileScan(e.dataTransfer.files[0]);
+    });
+    document.getElementById('ordersToggleBtn').onclick = () => {
+      const sec = document.getElementById('ordersSection');
+      sec.style.display = sec.style.display === 'none' ? 'block' : 'none';
+      if (sec.style.display === 'block') loadEntitlementAndOrders();
+    };
+    document.getElementById('refreshOrdersBtn').onclick = loadEntitlementAndOrders;
+
+    bootstrap().catch((err) => showToast(err.message));
+  </script>
+</body>
+</html>
