@@ -42,3 +42,11 @@ npm start
 # 打开浏览器访问 http://127.0.0.1:3456
 # 支付同步回跳结果页：http://127.0.0.1:3456/pay/return
 ```
+
+
+---
+
+## 支付宝 SkillPay 一键安装 Agent Skill（已正式上线）
+
+如果你想直接在 Cursor / Claude Code / Antigravity / OpenClaw 等 AI Agent 中使用零执行 CWE-502 模型安检能力，可直接获取官方 SkillPay 买断版技能（¥4.99）：
+- **模型安检官·AI模型零执行安全审计**：`https://skillpay.alipay.com/shelf/product?productId=P0806000215804787&merchantId=2088932932937573`
